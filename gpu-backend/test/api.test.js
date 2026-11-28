@@ -32,7 +32,7 @@ async function request(path, { method = "GET", body, auth = true, version = 0 } 
   const headers = { "Content-Type": "application/json" };
   if (auth) headers.Authorization = `Bearer ${jwt.sign({ sub: id.toString(), version }, process.env.JWT_SECRET)}`;
   const response = await fetch(base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  return { status: response.status, data: await response.json() };
+  return { status: response.status, data: response.status === 204 ? null : await response.json() };
 }
 test("messaging and meetup data models", () => {
   assert.equal(Conversation.schema.options.collection, "conversations");
@@ -119,6 +119,18 @@ test("marketplace API authorization and validation", async t => {
       assert.equal((await request(`/api/listings/${listingId}/status`, { method: "PATCH", body: { status: "sold" } })).status, 404);
       assert.equal((await request(`/api/listings/${listingId}/status`, { method: "PATCH", body: { status: "deleted" } })).status, 400);
     });
+    await t.test("only the owner can permanently delete an active listing", async () => {
+      stub(Listing, "findOneAndDelete", async filter => {
+        assert.deepEqual(filter, { _id: listingId.toString(), sellerId: id, status: "active" });
+        return null;
+      });
+      stub(Listing, "exists", async () => null);
+      assert.equal((await request(`/api/listings/${listingId}`, { method: "DELETE" })).status, 404);
+      stub(Listing, "exists", async () => ({ _id: listingId }));
+      assert.equal((await request(`/api/listings/${listingId}`, { method: "DELETE" })).status, 409);
+      stub(Listing, "findOneAndDelete", async () => ({ _id: listingId }));
+      assert.equal((await request(`/api/listings/${listingId}`, { method: "DELETE" })).status, 204);
+    });
     await t.test("rating validation, self-rating, and duplicates", async () => {
       assert.equal((await request(`/api/listings/${listingId}/rating`, { method: "POST", body: { score: 2.5 } })).status, 400);
       stub(Listing, "findById", async () => ({ _id: listingId, sellerId: id }));
@@ -140,6 +152,7 @@ test("marketplace API authorization and validation", async t => {
 
 test("private conversation and messaging endpoints", async t => {
   stub(User, "findById", async () => user);
+  stub(Listing, "exists", async () => ({ _id: listingId }));
   try {
     await t.test("requires authentication and validates listing IDs", async () => {
       assert.equal((await request("/api/conversations", { auth: false })).status, 401);
@@ -197,6 +210,7 @@ test("private conversation and messaging endpoints", async t => {
 
 test("meetup proposals require agreement from both conversation participants", async t => {
   stub(User, "findById", async () => user);
+  stub(Listing, "exists", async () => ({ _id: listingId }));
   const conversation = { _id: listingId, buyerId: id, sellerId, isClosed: false };
   const suggestionId = new mongoose.Types.ObjectId();
   try {

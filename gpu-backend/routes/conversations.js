@@ -17,6 +17,10 @@ function conversationFilter(conversationId, userId) {
   };
 }
 
+async function listingWasRemoved(conversation) {
+  return !await Listing.exists({ _id: conversation.listingId });
+}
+
 async function findConversation(conversationId, userId) {
   return Conversation.findOne(conversationFilter(conversationId, userId));
 }
@@ -29,7 +33,8 @@ function presentConversation(conversation, listing, otherUser, lastMessage = nul
     sellerId: idString(conversation.sellerId),
     locationSet: conversation.locationSet,
     agreedMeetupSuggestionId: idString(conversation.agreedMeetupSuggestionId) ?? null,
-    isClosed: conversation.isClosed,
+    isClosed: conversation.isClosed || !listing,
+    isArchived: !conversation.isClosed && !listing,
     closedAt: conversation.closedAt,
     closedBy: idString(conversation.closedBy) ?? null,
     createdAt: conversation.createdAt,
@@ -146,7 +151,9 @@ module.exports = (app, requireAuth) => {
     }
     const conversation = await findConversation(conversationId, req.user._id);
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
-    if (!conversation.isClosed) return res.status(409).json({ error: "Close this conversation before deleting it." });
+    if (!conversation.isClosed && !await listingWasRemoved(conversation)) {
+      return res.status(409).json({ error: "Close this conversation before deleting it." });
+    }
 
     await Conversation.updateOne(
       conversationFilter(conversationId, req.user._id),
@@ -221,7 +228,9 @@ module.exports = (app, requireAuth) => {
 
     const conversation = await findConversation(req.params.conversationId, req.user._id);
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
-    if (conversation.isClosed) return res.status(409).json({ error: "This conversation is closed." });
+    if (conversation.isClosed || await listingWasRemoved(conversation)) {
+      return res.status(409).json({ error: "This conversation is closed." });
+    }
 
     const senderIsBuyer = idString(conversation.buyerId) === idString(req.user._id);
     const message = await Message.create({
@@ -249,6 +258,9 @@ module.exports = (app, requireAuth) => {
     }
     const conversation = await findConversation(req.params.conversationId, req.user._id);
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
+    if (!conversation.isClosed && await listingWasRemoved(conversation)) {
+      return res.json({ isClosed: true, closedAt: null, closedBy: null });
+    }
     if (!conversation.isClosed) {
       await Conversation.updateOne(
         { _id: conversation._id, isClosed: false },
@@ -284,7 +296,9 @@ module.exports = (app, requireAuth) => {
 
     const conversation = await findConversation(req.params.conversationId, req.user._id);
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
-    if (conversation.isClosed) return res.status(409).json({ error: "This conversation is closed." });
+    if (conversation.isClosed || await listingWasRemoved(conversation)) {
+      return res.status(409).json({ error: "This conversation is closed." });
+    }
 
     await MeetupSuggestion.updateMany(
       { conversationId: conversation._id, status: { $in: ["proposed", "accepted"] } },
@@ -311,7 +325,9 @@ module.exports = (app, requireAuth) => {
     }
     const conversation = await findConversation(req.params.conversationId, req.user._id);
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
-    if (conversation.isClosed) return res.status(409).json({ error: "This conversation is closed." });
+    if (conversation.isClosed || await listingWasRemoved(conversation)) {
+      return res.status(409).json({ error: "This conversation is closed." });
+    }
 
     const suggestion = await MeetupSuggestion.findOne({
       _id: req.params.suggestionId,
@@ -359,7 +375,9 @@ module.exports = (app, requireAuth) => {
     }
     const conversation = await findConversation(req.params.conversationId, req.user._id);
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
-    if (conversation.isClosed) return res.status(409).json({ error: "This conversation is closed." });
+    if (conversation.isClosed || await listingWasRemoved(conversation)) {
+      return res.status(409).json({ error: "This conversation is closed." });
+    }
 
     const suggestion = await MeetupSuggestion.findOne({
       _id: req.params.suggestionId,
@@ -384,7 +402,9 @@ module.exports = (app, requireAuth) => {
     }
     const conversation = await findConversation(req.params.conversationId, req.user._id);
     if (!conversation) return res.status(404).json({ error: "Conversation not found." });
-    if (conversation.isClosed) return res.status(409).json({ error: "This conversation is closed." });
+    if (conversation.isClosed || await listingWasRemoved(conversation)) {
+      return res.status(409).json({ error: "This conversation is closed." });
+    }
     const suggestion = await MeetupSuggestion.findOneAndUpdate(
       {
         _id: req.params.suggestionId,

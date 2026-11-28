@@ -26,6 +26,13 @@ module.exports = (app, requireAuth, presentListing) => {
       hasClosedConversation: Boolean(closed)
     });
   });
+  app.delete("/api/listings/:listingId", requireAuth, async (req, res) => {
+    const owned = { _id: req.params.listingId, sellerId: req.user._id };
+    if (await Listing.findOneAndDelete({ ...owned, status: "active" })) return res.sendStatus(204);
+    if (await Listing.exists(owned)) return res.status(409).json({ error: "Only active listings can be deleted." });
+    res.status(404).json({ error: "Listing not found or not owned by you." });
+  });
+
   app.patch("/api/listings/:listingId/status", requireAuth, async (req, res) => {
     if (!["active", "sold"].includes(req.body?.status)) {
       return res.status(400).json({ error: "Status must be active or sold." });

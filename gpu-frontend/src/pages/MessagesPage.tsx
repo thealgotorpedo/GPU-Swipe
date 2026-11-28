@@ -6,6 +6,7 @@ import { getSession } from "../utils/session";
 type ConversationSummary = {
   id: string;
   isClosed: boolean;
+  isArchived?: boolean;
   locationSet: boolean;
   unreadCount?: number;
   meetupStatus?: "proposed" | "agreed" | null;
@@ -274,7 +275,7 @@ export default function MessagesPage() {
                       {item.unreadCount}
                     </span>
                   )}
-                  <span className={`badge ${item.isClosed ? "bg-secondary" : "bg-success"}`}>{item.isClosed ? "Closed" : "Open"}</span>
+                  <span className={`badge ${item.isClosed ? "bg-secondary" : "bg-success"}`}>{item.isArchived ? "Archived" : item.isClosed ? "Closed" : "Open"}</span>
                 </div>
               </Link>
               {item.isClosed && (
@@ -322,12 +323,17 @@ export default function MessagesPage() {
             <p className="small text-muted-custom mb-0">With {conversation.otherParticipant?.displayName || "Marketplace user"}</p>
           </div>
           <div className="d-flex align-items-center gap-2">
-            <span className={`badge ${conversation.isClosed ? "bg-secondary" : "bg-success"}`}>{conversation.isClosed ? "Closed" : "Open"}</span>
+            <span className={`badge ${conversation.isClosed ? "bg-secondary" : "bg-success"}`}>{conversation.isArchived ? "Archived" : conversation.isClosed ? "Closed" : "Open"}</span>
             {!conversation.isClosed && <button className="btn btn-outline-danger btn-sm" type="button" disabled={busy} onClick={closeConversation}>Close discussion</button>}
           </div>
         </div>
 
         {error && <div className="alert-custom-error mb-3" role="alert">{error}</div>}
+        {conversation.isArchived && (
+          <div className="alert alert-warning mb-3" role="status">
+            This listing has been removed. This conversation has been automatically archived.
+          </div>
+        )}
         {notice && <div className="alert-custom-info mb-3" role="status">{notice}</div>}
 
         <div className="card-dark-static p-3 p-md-4 mb-4">
