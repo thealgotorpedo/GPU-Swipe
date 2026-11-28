@@ -323,3 +323,126 @@ test("password reset sends link, stores only hash, and atomically consumes token
     assert.deepEqual(unknown, result);
   } finally { restore(); }
 });
+
+test("conversation index migration installs the new constraint before dropping the old one", async () => {
+  const events = [];
+  const oldIndex = { name: "previous_unique_index", unique: true, key: { listingId: 1, buyerId: 1, sellerId: 1 } };
+  let indexes = [oldIndex];
+  stub(Conversation, "createIndexes", async () => {
+    assert.ok(Conversation.schema.indexes().some(([keys, options]) =>
+      keys.isClosed === 1 && options.unique && options.partialFilterExpression.isClosed === false
+    ));
+    events.push("create");
+  });
+  stub(Conversation.collection, "indexes", async () => indexes);
+  stub(Conversation.collection, "dropIndex", async name => {
+    assert.equal(name, oldIndex.name);
+    events.push("drop");
+    indexes = [];
+  });
+  try {
+    await Conversation.prepareIndexes();
+    await Conversation.prepareIndexes();
+    assert.deepEqual(events, ["create", "drop", "create"]);
+  } finally { restore(); }
+});
+
+test("listing contact history, reopening, and archive access", async t => {
+  const threadId = new mongoose.Types.ObjectId();
+  const thread = { _id: threadId, buyerId: id, sellerId, listingId, isClosed: false };
+  const listing = { _id: listingId, sellerId, status: "active", title: "Card" };
+  const route = `/api/conversations/${threadId}`;
+  stub(User, "findById", async userId => userId.toString() === id.toString() ? user : null);
+  try {
+    await t.test("returns listing history for the current buyer", async () => {
+      stub(Listing, "findById", async () => listing);
+      stub(GraphicsCard, "findById", async () => null);
+      stub(Conversation, "exists", async filter => {
+        assert.equal(filter.buyerId, id);
+        assert.equal(filter.listingId, listingId);
+        assert.equal(filter.sellerId, sellerId);
+        return { _id: threadId };
+      });
+      const result = await request(`/api/listings/${listingId}`);
+      assert.equal(result.status, 200);
+      assert.equal(result.data.activeConversationId, threadId.toString());
+      assert.equal(result.data.hasClosedConversation, true);
+    });
+
+    await t.test("creates a separate conversation and reuses the winner of a concurrent start", async () => {
+      let open = null;
+      stub(Conversation, "findOne", async filter => {
+        assert.equal(filter.isClosed, false);
+        return open;
+      });
+      stub(Conversation, "create", async filter => {
+        assert.equal(filter.isClosed, false);
+        assert.equal(filter.buyerId, id);
+        return thread;
+      });
+      const start = () => request("/api/conversations", { method: "POST", body: { listingId: listingId.toString() } });
+      const created = await start();
+      assert.equal(created.status, 201);
+      assert.equal(created.data.id, threadId.toString());
+      stub(Conversation, "create", async () => {
+        open = thread;
+        throw Object.assign(new Error("Duplicate key"), { code: 11000 });
+      });
+      assert.equal((await start()).data.id, threadId.toString());
+      listing.status = "sold";
+      assert.equal((await start()).status, 200);
+      open = null;
+      assert.equal((await start()).status, 404);
+      listing.status = "active";
+    });
+
+    await t.test("archived threads are read-only and can be hidden by one participant", async () => {
+      const hiddenBy = new Set();
+      stub(Conversation, "findOne", async filter =>
+        hiddenBy.has(filter.hiddenBy.$ne.toString()) ? null : thread);
+      stub(Listing, "findById", async () => null);
+      stub(Listing, "exists", async () => null);
+      stub(Conversation, "updateOne", async (filter, update) => {
+        assert.equal(filter.hiddenBy.$ne, id);
+        hiddenBy.add(update.$addToSet.hiddenBy.toString());
+      });
+      const details = await request(route);
+      assert.equal(details.data.isClosed, true);
+      assert.equal(details.data.isArchived, true);
+      assert.equal((await request(`${route}/messages`, { method: "POST", body: { body: "hello" } })).status, 409);
+      assert.equal((await request(route, { method: "DELETE" })).status, 204);
+      assert.equal((await request(route)).status, 404);
+      assert.equal(await require("../routes/conversations").findConversation(threadId.toString(), sellerId), thread);
+    });
+  } finally { restore(); }
+});
+
+test("marks only the viewer's incoming messages through a boundary in the thread", async () => {
+  const messageId = new mongoose.Types.ObjectId();
+  const createdAt = new Date();
+  stub(User, "findById", async () => user);
+  stub(Conversation, "findOne", async filter => {
+    assert.equal(filter.hiddenBy.$ne, id);
+    return { _id: listingId };
+  });
+  stub(Message, "findOne", async filter => {
+    assert.deepEqual(filter, { _id: messageId.toString(), conversationId: listingId.toString() });
+    return { _id: messageId, createdAt };
+  });
+  stub(Message, "updateMany", async (filter, update) => {
+    assert.equal(filter.recipientId, id);
+    assert.equal(filter.conversationId, listingId.toString());
+    assert.deepEqual(filter.readAt, { $type: 10 });
+    assert.deepEqual(filter.$or, [
+      { createdAt: { $lt: createdAt } },
+      { createdAt, _id: { $lte: messageId } }
+    ]);
+    assert.ok(update.$set.readAt instanceof Date);
+  });
+  try {
+    const result = await request(`/api/conversations/${listingId}/read`, {
+      method: "PATCH", body: { messageId: messageId.toString() }
+    });
+    assert.equal(result.status, 204);
+  } finally { restore(); }
+});
