@@ -7,6 +7,8 @@ type ConversationSummary = {
   id: string;
   isClosed: boolean;
   locationSet: boolean;
+  unreadCount?: number;
+  meetupStatus?: "proposed" | "agreed" | null;
   agreedMeetupSuggestionId: string | null;
   listing: { id: string; title: string; priceCents: number; currency: string } | null;
   otherParticipant: { id: string; displayName: string } | null;
@@ -50,6 +52,19 @@ export default function MessagesPage() {
 
   const [inboxError, setInboxError] = useState("");
   const [inboxLoading, setInboxLoading] = useState(true);
+  const [pollVersion, setPollVersion] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") setPollVersion((version) => version + 1);
+    };
+    const timer = window.setInterval(refresh, 10000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -68,7 +83,7 @@ export default function MessagesPage() {
         if (active) setInboxLoading(false);
       });
     return () => { active = false; };
-  }, [conversationId, refreshVersion]);
+  }, [conversationId, refreshVersion, pollVersion]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -92,12 +107,24 @@ export default function MessagesPage() {
         setConversation(conversationResult.data);
         setMessages(messageResult.data);
         setSuggestions(meetupResult.data);
+        const latest = messageResult.data.at(-1);
+        if (latest && document.visibilityState === "visible") {
+          void apiFetch(`api/conversations/${conversationId}/read`, {
+            method: "PATCH",
+            body: { messageId: latest.id },
+          }).then((result) => {
+            if (active && result.ok) {
+              setConversations((items) => items.map((item) =>
+                item.id === conversationId ? { ...item, unreadCount: 0 } : item));
+            }
+          }).catch(() => {});
+        }
       })
       .catch(() => {
         if (active) setError("Could not connect. Please try again.");
       });
     return () => { active = false; };
-  }, [conversationId, refreshVersion]);
+  }, [conversationId, refreshVersion, pollVersion]);
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
@@ -111,6 +138,7 @@ export default function MessagesPage() {
       });
       if (result.ok) {
         setMessages((current) => [...current, result.data]);
+        setRefreshVersion((version) => version + 1);
         setBody("");
         setNotice("");
       } else {
@@ -210,7 +238,17 @@ export default function MessagesPage() {
                     <strong className="text-slate-100 d-block">{item.listing?.title || "Marketplace listing"}</strong>
                     <span className="small text-muted-custom">Conversation with {item.otherParticipant?.displayName || "Marketplace user"}</span>
                     <p className="small text-slate-300 mb-0 mt-1 text-truncate">{item.lastMessage?.body || "No messages yet"}</p>
+                    {item.meetupStatus && (
+                      <span className={`badge mt-2 ${item.meetupStatus === "agreed" ? "text-bg-success" : "alert-warning"}`}>
+                        {item.meetupStatus === "agreed" ? "Location agreed" : "Location proposed"}
+                      </span>
+                    )}
                   </div>
+                  {!!item.unreadCount && (
+                    <span className="badge rounded-pill bg-primary" aria-label={`${item.unreadCount} unread messages`}>
+                      {item.unreadCount}
+                    </span>
+                  )}
                   <span className={`badge ${item.isClosed ? "bg-secondary" : "bg-success"}`}>{item.isClosed ? "Closed" : "Open"}</span>
                 </div>
               </Link>

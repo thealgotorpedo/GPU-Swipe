@@ -77,7 +77,19 @@ async function presentForUser(conversation, userId, includeLastMessage = false) 
       ? Message.findOne({ conversationId: conversation._id }).sort({ createdAt: -1, _id: -1 })
       : Promise.resolve(null)
   ]);
-  return presentConversation(conversation, listing, otherUser, lastMessage);
+  const summary = presentConversation(conversation, listing, otherUser, lastMessage);
+  if (!includeLastMessage) return summary;
+
+  // Explicit null identifies unread messages created since this feature shipped.
+  const [unreadCount, proposal] = await Promise.all([
+    Message.countDocuments({ conversationId: conversation._id, recipientId: userId, readAt: { $type: 10 } }),
+    conversation.locationSet ? null : MeetupSuggestion.exists({ conversationId: conversation._id, status: "proposed" })
+  ]);
+  return {
+    ...summary,
+    unreadCount,
+    meetupStatus: conversation.locationSet ? "agreed" : proposal ? "proposed" : null
+  };
 }
 
 module.exports = (app, requireAuth) => {
@@ -154,6 +166,31 @@ module.exports = (app, requireAuth) => {
     })));
   });
 
+  app.patch("/api/conversations/:conversationId/read", requireAuth, async (req, res) => {
+    const { conversationId } = req.params;
+    const { messageId } = req.body ?? {};
+    if (!mongoose.isValidObjectId(conversationId) ||
+        typeof messageId !== "string" || !mongoose.isValidObjectId(messageId)) {
+      return res.status(400).json({ error: "Valid conversation and message IDs are required." });
+    }
+    if (!await findConversation(conversationId, req.user._id)) {
+      return res.status(404).json({ error: "Conversation not found." });
+    }
+    const boundary = await Message.findOne({ _id: messageId, conversationId });
+    if (!boundary) return res.status(404).json({ error: "Message not found." });
+
+    await Message.updateMany({
+      conversationId,
+      recipientId: req.user._id,
+      readAt: { $type: 10 },
+      $or: [
+        { createdAt: { $lt: boundary.createdAt } },
+        { createdAt: boundary.createdAt, _id: { $lte: boundary._id } }
+      ]
+    }, { $set: { readAt: new Date() } });
+    res.sendStatus(204);
+  });
+
   app.post("/api/conversations/:conversationId/messages", requireAuth, async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.conversationId)) {
       return res.status(400).json({ error: "Invalid conversation ID." });
@@ -172,7 +209,8 @@ module.exports = (app, requireAuth) => {
       conversationId: conversation._id,
       senderId: req.user._id,
       recipientId: senderIsBuyer ? conversation.sellerId : conversation.buyerId,
-      body
+      body,
+      readAt: null
     });
     await Conversation.updateOne({ _id: conversation._id }, { $set: { updatedAt: new Date() } });
 

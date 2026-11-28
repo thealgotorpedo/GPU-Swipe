@@ -20,6 +20,8 @@ const messageSchema = new mongoose.Schema(
       required: true
     },
 
+    readAt: { type: Date },
+
     body: {
       type: String,
       required: true,
@@ -38,5 +40,7 @@ const messageSchema = new mongoose.Schema(
 messageSchema.index({ conversationId: 1, createdAt: 1, _id: 1 });
 messageSchema.index({ recipientId: 1, createdAt: -1 });
 messageSchema.index({ senderId: 1, createdAt: -1 });
+
+messageSchema.index({ recipientId: 1, conversationId: 1, readAt: 1 });
 
 module.exports = mongoose.model("Message", messageSchema);
