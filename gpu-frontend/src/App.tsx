@@ -9,6 +9,7 @@ import Marketplace from "./components/Marketplace";
 import ListingUI from "./components/ListingUI";
 import Profile from "./components/Profile";
 import ListingsPage from "./pages/ListingsPage";
+import ManageListingsPage from "./pages/ManageListingsPage";
 import MessagesPage from "./pages/MessagesPage";
 import { getSession } from "./utils/session";
 
@@ -26,6 +27,7 @@ function App() {
         <Route path="/listings" element={<RequireLogin><ListingsPage /></RequireLogin>}>
           <Route index element={<Marketplace />} />
           <Route path=":listingId" element={<ListingPage />} />
+          <Route path="manage" element={<ManageListingsPage />} />
           <Route path="new" element={<ListingUI />} />
           <Route path="profile" element={<Profile />} />
           <Route path="messages" element={<MessagesPage />} />

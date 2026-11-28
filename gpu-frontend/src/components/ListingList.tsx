@@ -23,6 +23,8 @@ export interface ListingData {
 
 interface ListingListProps {
   listings: ListingData[];
+  deleteListing?: (listing: ListingData) => void;
+  deleting?: boolean;
 }
 
 function formatPrice(priceCents: number | undefined, currency: string | undefined): string {
@@ -31,7 +33,7 @@ function formatPrice(priceCents: number | undefined, currency: string | undefine
   return currency === "USD" || !currency ? `$${amount}` : `${amount} ${currency}`;
 }
 
-function ListingList({ listings }: ListingListProps) {
+function ListingList({ listings, deleteListing, deleting }: ListingListProps) {
   if (!listings.length) {
     return (
       <div id="listingEmpty" className="text-center py-5 card-dark-static p-4">
@@ -138,6 +140,12 @@ function ListingList({ listings }: ListingListProps) {
                   </Link>
                 </div>
 
+                {deleteListing && listing._id && listing.status === "active" && (
+                  <button type="button" className="btn btn-outline-danger btn-sm mt-3"
+                    disabled={deleting} onClick={() => deleteListing(listing)}>
+                    Delete listing
+                  </button>
+                )}
               </div>
             </article>
           </div>

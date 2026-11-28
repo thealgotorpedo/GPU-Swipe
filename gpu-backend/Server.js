@@ -354,7 +354,20 @@ app.post("/api/listings", requireAuth, async (req, res) => {
 
 app.get("/api/listings", requireAuth, async (req, res) => {
   try {
-    const filter = req.query.mine === "true" ? { sellerId: req.user._id } : { status: "active" };
+    const mine = req.query.mine === "true";
+    const filter = mine ? { sellerId: req.user._id } : { status: "active" };
+    if (mine && ["active", "sold"].includes(req.query.status)) filter.status = req.query.status;
+    if (mine && req.query.search !== undefined) {
+      if (typeof req.query.search !== "string" || req.query.search.length > 100) {
+        return res.status(400).json({ error: "Search must be at most 100 characters." });
+      }
+      const escaped = req.query.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (escaped) {
+        const match = { $regex: escaped, $options: "i" };
+        const cards = await GraphicsCard.find({ modelName: match }).select("_id");
+        filter.$or = [{ title: match }, { graphicsCardId: { $in: cards.map(card => card._id) } }];
+      }
+    }
     if (req.query.model !== undefined) {
       if (typeof req.query.model !== "string" || req.query.model.length > 100) {
         return res.status(400).json({ error: "Model must be at most 100 characters." });

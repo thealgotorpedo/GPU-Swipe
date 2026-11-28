@@ -10,9 +10,9 @@ export default function ListingsPage() {
           <i className="bi bi-grid-3x3-gap-fill"></i>
           <span>Marketplace</span>
         </NavLink>
-        <NavLink className="nav-link" to="/listings/new">
-          <i className="bi bi-plus-circle-fill"></i>
-          <span>Sell Your GPU</span>
+        <NavLink className="nav-link" to="/listings/manage">
+          <i className="bi bi-card-list"></i>
+          <span>Listings</span>
         </NavLink>
         <NavLink className="nav-link" to="/listings/profile">
           <i className="bi bi-person-badge-fill"></i>

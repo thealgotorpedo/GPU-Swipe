@@ -1,13 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { apiFetch } from "../utils/api";
-import ListingList, { type ListingData } from "./ListingList";
+import { Link, useNavigate } from "react-router-dom";
+import type { ListingData } from "./ListingList";
 
 type Feedback = { text: string; isError: boolean } | null;
 
 function ListingUI() {
-  const [listings, setListings] = useState<ListingData[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadMessage, setLoadMessage] = useState("");
+  const navigate = useNavigate();
   const [isSaving, setIsSaving] = useState(false);
   const [formFeedback, setFormFeedback] = useState<Feedback>(null);
 
@@ -21,34 +20,6 @@ function ListingUI() {
   const [gpuManufacturer, setGpuManufacturer] = useState("");
   const [boardPartner, setBoardPartner] = useState("");
   const [vramGB, setVramGB] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-
-    apiFetch<ListingData[]>("api/listings?mine=true")
-      .then((res) => {
-        if (cancelled) return;
-        if (res.ok) {
-          setListings(res.data);
-          setLoadMessage(`${res.data.length} listing(s)`);
-        } else {
-          setListings([]);
-          setLoadMessage(res.error ?? "Could not load listings");
-        }
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        setListings([]);
-        setLoadMessage((error as Error).toString());
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   async function handleCreate(event: FormEvent): Promise<void> {
     event.preventDefault();
@@ -90,18 +61,7 @@ function ListingUI() {
         return;
       }
 
-      setListings((current) => [res.data, ...current]);
-      setLoadMessage(`${listings.length + 1} listing(s)`);
-      setImageUrls([]);
-      setPhotoInputKey((key) => key + 1);
-      setTitle("");
-      setPrice("");
-      setCondition("used");
-      setModelName("");
-      setGpuManufacturer("");
-      setBoardPartner("");
-      setVramGB("");
-      setFormFeedback({ text: "Listing created successfully!", isError: false });
+      navigate("/listings/manage", { replace: true });
     } catch (error: unknown) {
       setFormFeedback({ text: (error as Error).toString(), isError: true });
     } finally {
@@ -111,8 +71,8 @@ function ListingUI() {
 
   return (
     <div id="listingUI" className="row g-4">
-      {/* Create Listing Form Column */}
-      <section className="col-12 col-lg-5">
+      <section className="col-12 col-lg-8">
+        <Link to="/listings/manage" className="btn btn-outline-brand btn-sm mb-3">Back to Listings</Link>
   <form onSubmit={handleCreate} className="card-dark-static p-3 p-sm-4">
           <div className="d-flex align-items-center gap-2 mb-3">
             <div
@@ -340,26 +300,6 @@ function ListingUI() {
         </form>
       </section>
 
-      {/* Seller's Existing Listings Column */}
-      <section className="col-12 col-lg-7">
-        <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
-          <div>
-            <h2 className="h5 fw-bold text-slate-100 mb-0">Your Active Inventory</h2>
-            <span className="text-muted-custom small font-monospace">Listings posted from this account</span>
-          </div>
-          <span id="listingCount" className="badge-pill-neon" aria-live="polite">
-            {isLoading ? "Loading..." : loadMessage}
-          </span>
-        </div>
-        {isLoading ? (
-          <div className="text-center py-5 card-dark-static p-4">
-            <div className="spinner-border text-emerald mb-2" role="status"></div>
-            <p className="text-muted-custom small mb-0">Loading your listings…</p>
-          </div>
-        ) : (
-          <ListingList listings={listings} />
-        )}
-      </section>
     </div>
   );
 }
