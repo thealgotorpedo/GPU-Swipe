@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiFetch } from "../utils/api";
 import { getSession } from "../utils/session";
 
@@ -36,6 +36,7 @@ type MeetupSuggestion = {
 
 export default function MessagesPage() {
   const { conversationId } = useParams();
+  const navigate = useNavigate();
   const currentUserId = getSession()?.id;
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [conversation, setConversation] = useState<ConversationSummary | null>(null);
@@ -51,6 +52,8 @@ export default function MessagesPage() {
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   const [inboxError, setInboxError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [inboxLoading, setInboxLoading] = useState(true);
   const [pollVersion, setPollVersion] = useState(0);
 
@@ -218,6 +221,26 @@ export default function MessagesPage() {
     }
   }
 
+  async function deleteConversation(id: string) {
+    if (deleting || !window.confirm("Delete this closed conversation from your inbox?")) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const result = await apiFetch(`api/conversations/${id}`, { method: "DELETE" });
+      if (!result.ok) {
+        setDeleteError(result.error || "Could not delete this conversation.");
+        return;
+      }
+      setConversations((items) => items.filter((item) => item.id !== id));
+      if (conversationId === id) navigate("/listings/messages");
+      setRefreshVersion((version) => version + 1);
+    } catch {
+      setDeleteError("Could not connect. Please try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const inbox = (
       <section>
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
@@ -226,13 +249,15 @@ export default function MessagesPage() {
             <p className="small text-muted-custom mb-0">Your conversations about marketplace listings.</p>
           </div>
         </div>
+        {deleteError && <div className="alert-custom-error mb-3" role="alert">{deleteError}</div>}
         {inboxError && <div className="alert-custom-error mb-3" role="alert">{inboxError}</div>}
         {inboxLoading ? <p role="status">Loading inbox…</p> : !inboxError && conversations.length === 0 ? (
           <div className="card-dark-static p-4 text-center text-muted-custom">No conversations yet. Open a listing and select Message Seller to start one.</div>
         ) : (
           <div className="d-grid gap-2">
             {conversations.map((item) => (
-              <Link key={item.id} to={`/listings/messages/${item.id}`} aria-current={item.id === conversationId ? "page" : undefined} className="message-inbox-link card-dark-static p-3 text-decoration-none">
+              <div key={item.id} className="d-grid gap-2">
+              <Link to={`/listings/messages/${item.id}`} aria-current={item.id === conversationId ? "page" : undefined} className="message-inbox-link card-dark-static p-3 text-decoration-none">
                 <div className="d-flex justify-content-between align-items-start gap-3">
                   <div className="min-w-0">
                     <strong className="text-slate-100 d-block">{item.listing?.title || "Marketplace listing"}</strong>
@@ -252,6 +277,13 @@ export default function MessagesPage() {
                   <span className={`badge ${item.isClosed ? "bg-secondary" : "bg-success"}`}>{item.isClosed ? "Closed" : "Open"}</span>
                 </div>
               </Link>
+              {item.isClosed && (
+                <button className="btn btn-outline-danger btn-sm justify-self-start" type="button"
+                  disabled={deleting} onClick={() => void deleteConversation(item.id)}>
+                  Delete conversation
+                </button>
+              )}
+              </div>
             ))}
           </div>
         )}

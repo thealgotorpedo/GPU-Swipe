@@ -12,6 +12,7 @@ function idString(value) {
 function conversationFilter(conversationId, userId) {
   return {
     _id: conversationId,
+    hiddenBy: { $ne: userId },
     $or: [{ buyerId: userId }, { sellerId: userId }]
   };
 }
@@ -95,6 +96,7 @@ async function presentForUser(conversation, userId, includeLastMessage = false) 
 module.exports = (app, requireAuth) => {
   app.get("/api/conversations", requireAuth, async (req, res) => {
     const conversations = await Conversation.find({
+      hiddenBy: { $ne: req.user._id },
       $or: [{ buyerId: req.user._id }, { sellerId: req.user._id }]
     }).sort({ updatedAt: -1, _id: -1 }).limit(100);
 
@@ -135,6 +137,23 @@ module.exports = (app, requireAuth) => {
 
     const response = await presentForUser(conversation, req.user._id);
     res.status(created ? 201 : 200).json(response);
+  });
+
+  app.delete("/api/conversations/:conversationId", requireAuth, async (req, res) => {
+    const { conversationId } = req.params;
+    if (!mongoose.isValidObjectId(conversationId)) {
+      return res.status(400).json({ error: "Invalid conversation ID." });
+    }
+    const conversation = await findConversation(conversationId, req.user._id);
+    if (!conversation) return res.status(404).json({ error: "Conversation not found." });
+    if (!conversation.isClosed) return res.status(409).json({ error: "Close this conversation before deleting it." });
+
+    await Conversation.updateOne(
+      conversationFilter(conversationId, req.user._id),
+      { $addToSet: { hiddenBy: req.user._id } },
+      { timestamps: false }
+    );
+    res.sendStatus(204);
   });
 
   app.get("/api/conversations/:conversationId", requireAuth, async (req, res) => {

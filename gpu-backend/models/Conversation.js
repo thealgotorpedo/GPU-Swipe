@@ -41,6 +41,8 @@ const conversationSchema = new mongoose.Schema(
       default: null
     },
 
+    hiddenBy: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+
     closedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
