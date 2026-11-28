@@ -48,20 +48,31 @@ export default function MessagesPage() {
   const [busy, setBusy] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
+  const [inboxError, setInboxError] = useState("");
+  const [inboxLoading, setInboxLoading] = useState(true);
+
   useEffect(() => {
     let active = true;
-    if (!conversationId) {
-      apiFetch<ConversationSummary[]>("api/conversations")
-        .then((result) => {
-          if (!active) return;
-          if (result.ok) setConversations(result.data);
-          else setError(result.error || "Could not load your inbox.");
-        })
-        .catch(() => {
-          if (active) setError("Could not connect. Please try again.");
-        });
-      return () => { active = false; };
-    }
+    apiFetch<ConversationSummary[]>("api/conversations")
+      .then((result) => {
+        if (!active) return;
+        if (result.ok) {
+          setConversations(result.data);
+          setInboxError("");
+        } else setInboxError(result.error || "Could not load your inbox.");
+      })
+      .catch(() => {
+        if (active) setInboxError("Could not connect. Please try again.");
+      })
+      .finally(() => {
+        if (active) setInboxLoading(false);
+      });
+    return () => { active = false; };
+  }, [conversationId, refreshVersion]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    let active = true;
 
     Promise.all([
       apiFetch<ConversationSummary>(`api/conversations/${conversationId}`),
@@ -179,8 +190,7 @@ export default function MessagesPage() {
     }
   }
 
-  if (!conversationId) {
-    return (
+  const inbox = (
       <section>
         <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
           <div>
@@ -188,13 +198,13 @@ export default function MessagesPage() {
             <p className="small text-muted-custom mb-0">Your conversations about marketplace listings.</p>
           </div>
         </div>
-        {error && <div className="alert-custom-error mb-3" role="alert">{error}</div>}
-        {!error && conversations.length === 0 ? (
+        {inboxError && <div className="alert-custom-error mb-3" role="alert">{inboxError}</div>}
+        {inboxLoading ? <p role="status">Loading inbox…</p> : !inboxError && conversations.length === 0 ? (
           <div className="card-dark-static p-4 text-center text-muted-custom">No conversations yet. Open a listing and select Message Seller to start one.</div>
         ) : (
           <div className="d-grid gap-2">
             {conversations.map((item) => (
-              <Link key={item.id} to={`/listings/messages/${item.id}`} className="card-dark-static p-3 text-decoration-none">
+              <Link key={item.id} to={`/listings/messages/${item.id}`} aria-current={item.id === conversationId ? "page" : undefined} className="message-inbox-link card-dark-static p-3 text-decoration-none">
                 <div className="d-flex justify-content-between align-items-start gap-3">
                   <div className="min-w-0">
                     <strong className="text-slate-100 d-block">{item.listing?.title || "Marketplace listing"}</strong>
@@ -208,124 +218,140 @@ export default function MessagesPage() {
           </div>
         )}
       </section>
-    );
-  }
-
-  if (error && (!conversation || conversation.id !== conversationId)) {
-    return <div className="alert-custom-error" role="alert">{error}<div className="mt-3"><Link to="/listings/messages" className="btn btn-outline-brand btn-sm">Back to inbox</Link></div></div>;
-  }
-  if (!conversation || conversation.id !== conversationId) {
-    return <div className="card-dark-static p-4 text-center text-muted-custom">Loading conversation…</div>;
-  }
+  );
 
   return (
-    <section>
-      <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
-        <div>
-          <Link to="/listings/messages" className="small text-emerald text-decoration-none"><i className="bi bi-arrow-left me-1"></i>Inbox</Link>
-          <h2 className="h4 fw-bold text-slate-100 mb-1 mt-2">{conversation.listing?.title || "Marketplace conversation"}</h2>
-          <p className="small text-muted-custom mb-0">With {conversation.otherParticipant?.displayName || "Marketplace user"}</p>
-        </div>
-        <div className="d-flex align-items-center gap-2">
-          <span className={`badge ${conversation.isClosed ? "bg-secondary" : "bg-success"}`}>{conversation.isClosed ? "Closed" : "Open"}</span>
-          {!conversation.isClosed && <button className="btn btn-outline-danger btn-sm" type="button" disabled={busy} onClick={closeConversation}>Close discussion</button>}
-        </div>
+    <div className={`message-layout ${conversationId ? "message-layout-selected" : ""}`}>
+      <aside className="message-inbox" aria-label="Inbox">{inbox}</aside>
+      <div className="message-thread">
+        {conversationId ? (
+          <>
+            <Link to="/listings/messages" className="message-back btn btn-outline-brand btn-sm mb-3" aria-label="Back to inbox">
+              <i className="bi bi-arrow-left" aria-hidden="true"></i> Inbox
+            </Link>
+            {renderThread()}
+          </>
+        ) : <p className="card-dark-static p-4 text-muted-custom">Select a conversation to view messages.</p>}
       </div>
+    </div>
+  );
 
-      {error && <div className="alert-custom-error mb-3" role="alert">{error}</div>}
-      {notice && <div className="alert-custom-info mb-3" role="status">{notice}</div>}
+  function renderThread() {
+    if (error && (!conversation || conversation.id !== conversationId)) {
+      return <div className="alert-custom-error" role="alert">{error}</div>;
+    }
+    if (!conversation || conversation.id !== conversationId) {
+      return <div className="card-dark-static p-4 text-center text-muted-custom">Loading conversation…</div>;
+    }
 
-      <div className="card-dark-static p-3 p-md-4 mb-4">
-        <h3 className="h6 text-uppercase text-muted-custom font-monospace mb-3">Message history</h3>
-        <div className="d-grid gap-2 mb-3" aria-live="polite">
-          {messages.length === 0 ? (
-            <p className="small text-muted-custom mb-0">No messages yet. Send a message to begin the discussion.</p>
-          ) : messages.map((message) => {
-            const mine = message.senderId === currentUserId;
-            return (
-              <div key={message.id} className={`p-3 rounded-3 ${mine ? "ms-auto" : "me-auto"}`} style={{ maxWidth: "90%", background: mine ? "rgba(16, 185, 129, .12)" : "var(--bg-slate-950)", border: "1px solid var(--border-slate-800)" }}>
-                <p className="text-slate-100 mb-1" style={{ whiteSpace: "pre-wrap" }}>{message.body}</p>
-                <span className="small text-muted-custom">{mine ? "You" : conversation.otherParticipant?.displayName || "Other participant"} · {new Date(message.createdAt).toLocaleString()}</span>
-              </div>
-            );
-          })}
-        </div>
-        <form className="d-flex flex-column flex-sm-row gap-2" onSubmit={sendMessage}>
-          <textarea className="form-control" rows={2} maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write a private message…" disabled={busy || conversation.isClosed} required />
-          <button className="btn btn-primary align-self-sm-end" disabled={busy || conversation.isClosed || !body.trim()} type="submit"><i className="bi bi-send me-1"></i>Send</button>
-        </form>
-        {conversation.isClosed && <p className="small text-muted-custom mt-2 mb-0">This discussion is closed.</p>}
-      </div>
-
-      <div className="card-dark-static p-3 p-md-4">
-        <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+    return (
+      <section>
+        <div className="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
           <div>
-            <h3 className="h6 fw-bold text-slate-100 mb-1"><i className="bi bi-geo-alt text-emerald me-2"></i>Meetup location</h3>
-            <p className="small text-muted-custom mb-0">A suggestion is confirmed only after the other participant accepts it.</p>
+            <h2 className="h4 fw-bold text-slate-100 mb-1 mt-2">{conversation.listing?.title || "Marketplace conversation"}</h2>
+            <p className="small text-muted-custom mb-0">With {conversation.otherParticipant?.displayName || "Marketplace user"}</p>
           </div>
-          {conversation.locationSet && <span className="badge bg-success">Agreed</span>}
+          <div className="d-flex align-items-center gap-2">
+            <span className={`badge ${conversation.isClosed ? "bg-secondary" : "bg-success"}`}>{conversation.isClosed ? "Closed" : "Open"}</span>
+            {!conversation.isClosed && <button className="btn btn-outline-danger btn-sm" type="button" disabled={busy} onClick={closeConversation}>Close discussion</button>}
+          </div>
         </div>
 
-        {conversation.locationSet && (
-          <div className="alert alert-info py-2" role="status">
-            <strong>Meetup agreed.</strong> PayPal is a payment option to discuss with the other participant. Review PayPal’s current policies before paying; this app does not process payments.
-          </div>
-        )}
+        {error && <div className="alert-custom-error mb-3" role="alert">{error}</div>}
+        {notice && <div className="alert-custom-info mb-3" role="status">{notice}</div>}
 
-        {suggestions.length > 0 && (
-          <div className="d-grid gap-2 mb-3">
-            {suggestions.map((suggestion) => {
-              const isProposer = suggestion.suggestedBy === currentUserId;
+        <div className="card-dark-static p-3 p-md-4 mb-4">
+          <h3 className="h6 text-uppercase text-muted-custom font-monospace mb-3">Message history</h3>
+          <div className="d-grid gap-2 mb-3" aria-live="polite">
+            {messages.length === 0 ? (
+              <p className="small text-muted-custom mb-0">No messages yet. Send a message to begin the discussion.</p>
+            ) : messages.map((message) => {
+              const mine = message.senderId === currentUserId;
               return (
-                <article key={suggestion.id} className="p-3 rounded-3" style={{ background: "var(--bg-slate-950)", border: "1px solid var(--border-slate-800)" }}>
-                  <div className="d-flex justify-content-between align-items-start gap-2">
-                    <div>
-                      <strong className="text-slate-100">{suggestion.placeName}</strong>
-                      <p className="small text-slate-300 mb-1">{suggestion.address}</p>
-                      {suggestion.notes && <p className="small text-muted-custom mb-1">{suggestion.notes}</p>}
-                      <span className="small text-muted-custom">Suggested by {isProposer ? "you" : conversation.otherParticipant?.displayName || "the other participant"}</span>
-                    </div>
-                    <span className={`badge ${suggestion.status === "accepted" ? "bg-success" : suggestion.status === "proposed" ? "bg-warning text-dark" : "bg-secondary"}`}>{suggestion.status}</span>
-                  </div>
-                  {!conversation.isClosed && suggestion.status === "proposed" && (
-                    <div className="d-flex flex-wrap gap-2 mt-3">
-                      {!isProposer ? (
-                        <>
-                          <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => meetupAction(suggestion, "accept")}>Accept location</button>
-                          <button className="btn btn-outline-brand btn-sm" type="button" disabled={busy} onClick={() => meetupAction(suggestion, "decline")}>Decline</button>
-                        </>
-                      ) : (
-                        <button className="btn btn-outline-brand btn-sm" type="button" disabled={busy} onClick={() => meetupAction(suggestion, "withdraw")}>Withdraw suggestion</button>
-                      )}
-                    </div>
-                  )}
-                </article>
+                <div key={message.id} className={`p-3 rounded-3 ${mine ? "ms-auto" : "me-auto"}`} style={{ maxWidth: "90%", background: mine ? "rgba(16, 185, 129, .12)" : "var(--bg-slate-950)", border: "1px solid var(--border-slate-800)" }}>
+                  <p className="text-slate-100 mb-1" style={{ whiteSpace: "pre-wrap" }}>{message.body}</p>
+                  <span className="small text-muted-custom">{mine ? "You" : conversation.otherParticipant?.displayName || "Other participant"} · {new Date(message.createdAt).toLocaleString()}</span>
+                </div>
               );
             })}
           </div>
-        )}
-
-        {!conversation.isClosed ? (
-          <form onSubmit={proposeMeetup} className="row g-2">
-            <div className="col-12 col-md-6">
-              <label className="form-label small" htmlFor="meetupPlace">Place name</label>
-              <input id="meetupPlace" className="form-control" maxLength={150} value={placeName} onChange={(event) => setPlaceName(event.target.value)} placeholder="e.g. Central Library" required />
-            </div>
-            <div className="col-12 col-md-6">
-              <label className="form-label small" htmlFor="meetupAddress">Address</label>
-              <input id="meetupAddress" className="form-control" maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Street address or public meeting point" required />
-            </div>
-            <div className="col-12">
-              <label className="form-label small" htmlFor="meetupNotes">Notes (optional)</label>
-              <input id="meetupNotes" className="form-control" maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional meetup details" />
-            </div>
-            <div className="col-12 d-flex gap-2 flex-wrap">
-              <button className="btn btn-outline-brand" type="submit" disabled={busy || !placeName.trim() || !address.trim()}><i className="bi bi-geo-alt me-1"></i>Suggest location</button>
-              <button className="btn btn-outline-brand" type="button" onClick={() => setRefreshVersion((version) => version + 1)} disabled={busy}>Refresh thread</button>
-            </div>
+          <form className="d-flex flex-column flex-sm-row gap-2" onSubmit={sendMessage}>
+            <textarea className="form-control" rows={2} maxLength={4000} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Write a private message…" disabled={busy || conversation.isClosed} required />
+            <button className="btn btn-primary align-self-sm-end" disabled={busy || conversation.isClosed || !body.trim()} type="submit"><i className="bi bi-send me-1"></i>Send</button>
           </form>
-        ) : <p className="small text-muted-custom mb-0">This discussion is closed; location suggestions are disabled.</p>}
-      </div>
-    </section>
-  );
+          {conversation.isClosed && <p className="small text-muted-custom mt-2 mb-0">This discussion is closed.</p>}
+        </div>
+
+        <div className="card-dark-static p-3 p-md-4">
+          <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-3">
+            <div>
+              <h3 className="h6 fw-bold text-slate-100 mb-1"><i className="bi bi-geo-alt text-emerald me-2"></i>Meetup location</h3>
+              <p className="small text-muted-custom mb-0">A suggestion is confirmed only after the other participant accepts it.</p>
+            </div>
+            {conversation.locationSet && <span className="badge bg-success">Agreed</span>}
+          </div>
+
+          {conversation.locationSet && (
+            <div className="alert alert-info py-2" role="status">
+              <strong>Meetup agreed.</strong> PayPal is a payment option to discuss with the other participant. Review PayPal’s current policies before paying; this app does not process payments.
+            </div>
+          )}
+
+          {suggestions.length > 0 && (
+            <div className="d-grid gap-2 mb-3">
+              {suggestions.map((suggestion) => {
+                const isProposer = suggestion.suggestedBy === currentUserId;
+                return (
+                  <article key={suggestion.id} className="p-3 rounded-3" style={{ background: "var(--bg-slate-950)", border: "1px solid var(--border-slate-800)" }}>
+                    <div className="d-flex justify-content-between align-items-start gap-2">
+                      <div>
+                        <strong className="text-slate-100">{suggestion.placeName}</strong>
+                        <p className="small text-slate-300 mb-1">{suggestion.address}</p>
+                        {suggestion.notes && <p className="small text-muted-custom mb-1">{suggestion.notes}</p>}
+                        <span className="small text-muted-custom">Suggested by {isProposer ? "you" : conversation.otherParticipant?.displayName || "the other participant"}</span>
+                      </div>
+                      <span className={`badge ${suggestion.status === "accepted" ? "bg-success" : suggestion.status === "proposed" ? "bg-warning text-dark" : "bg-secondary"}`}>{suggestion.status}</span>
+                    </div>
+                    {!conversation.isClosed && suggestion.status === "proposed" && (
+                      <div className="d-flex flex-wrap gap-2 mt-3">
+                        {!isProposer ? (
+                          <>
+                            <button className="btn btn-primary btn-sm" type="button" disabled={busy} onClick={() => meetupAction(suggestion, "accept")}>Accept location</button>
+                            <button className="btn btn-outline-brand btn-sm" type="button" disabled={busy} onClick={() => meetupAction(suggestion, "decline")}>Decline</button>
+                          </>
+                        ) : (
+                          <button className="btn btn-outline-brand btn-sm" type="button" disabled={busy} onClick={() => meetupAction(suggestion, "withdraw")}>Withdraw suggestion</button>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {!conversation.isClosed ? (
+            <form onSubmit={proposeMeetup} className="row g-2">
+              <div className="col-12 col-md-6">
+                <label className="form-label small" htmlFor="meetupPlace">Place name</label>
+                <input id="meetupPlace" className="form-control" maxLength={150} value={placeName} onChange={(event) => setPlaceName(event.target.value)} placeholder="e.g. Central Library" required />
+              </div>
+              <div className="col-12 col-md-6">
+                <label className="form-label small" htmlFor="meetupAddress">Address</label>
+                <input id="meetupAddress" className="form-control" maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} placeholder="Street address or public meeting point" required />
+              </div>
+              <div className="col-12">
+                <label className="form-label small" htmlFor="meetupNotes">Notes (optional)</label>
+                <input id="meetupNotes" className="form-control" maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional meetup details" />
+              </div>
+              <div className="col-12 d-flex gap-2 flex-wrap">
+                <button className="btn btn-outline-brand" type="submit" disabled={busy || !placeName.trim() || !address.trim()}><i className="bi bi-geo-alt me-1"></i>Suggest location</button>
+                <button className="btn btn-outline-brand" type="button" onClick={() => setRefreshVersion((version) => version + 1)} disabled={busy}>Refresh thread</button>
+              </div>
+            </form>
+          ) : <p className="small text-muted-custom mb-0">This discussion is closed; location suggestions are disabled.</p>}
+        </div>
+      </section>
+    );
+  }
 }

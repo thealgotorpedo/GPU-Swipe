@@ -316,3 +316,34 @@ a:hover {
   white-space: nowrap;
   font-size: clamp(1rem, 8cqi, 1.75rem);
 }
+
+.message-layout > *, .message-inbox-link, .message-inbox-link .min-w-0 {
+  min-width: 0;
+}
+
+.message-inbox-link[aria-current="page"] {
+  outline: 1px solid var(--brand-emerald, #34d399);
+}
+
+.message-layout:not(.message-layout-selected) .message-thread,
+.message-layout-selected .message-inbox {
+  display: none;
+}
+
+@media (min-width: 992px) {
+  .message-layout {
+    display: grid;
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 1rem;
+  }
+
+  .message-layout:not(.message-layout-selected) .message-thread,
+  .message-layout-selected .message-inbox {
+    display: block;
+  }
+
+  .message-back {
+    display: none;
+  }
+}
