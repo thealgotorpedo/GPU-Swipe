@@ -376,7 +376,15 @@ function MessagesView({ conversationId }: { conversationId?: string }) {
 
           {conversation.locationSet && (
             <div className="alert alert-info py-2" role="status">
-              <strong>Meetup agreed.</strong> PayPal is a payment option to discuss with the other participant. Review PayPal’s current policies before paying; this app does not process payments.
+              <strong>Meetup agreed.</strong> This app does not process payments. If using a payment platform such as{" "}
+              <a
+                className="alert-link"
+                href="https://www.paypal.com/us/cshelp/article/whats-the-difference-between-friends-and-family-or-goods-and-services-payments-help277"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                PayPal
+              </a>, please make sure to first review their policies on fees and refund eligibility.
             </div>
           )}
 
