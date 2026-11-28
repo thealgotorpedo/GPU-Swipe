@@ -99,23 +99,25 @@ module.exports = (app, requireAuth) => {
     }
 
     const listing = await Listing.findById(listingId);
-    if (!listing || listing.status !== "active") {
+    if (!listing) {
       return res.status(404).json({ error: "Active listing not found." });
     }
     if (idString(listing.sellerId) === idString(req.user._id)) {
       return res.status(403).json({ error: "You cannot message yourself about your listing." });
     }
 
-    const filter = { listingId: listing._id, buyerId: req.user._id, sellerId: listing.sellerId };
+    const filter = { listingId: listing._id, buyerId: req.user._id, sellerId: listing.sellerId, isClosed: false };
     let conversation = await Conversation.findOne(filter);
     let created = false;
     if (!conversation) {
+      if (listing.status !== "active") return res.status(404).json({ error: "Active listing not found." });
       try {
         conversation = await Conversation.create(filter);
         created = true;
       } catch (error) {
         if (error.code !== 11000) throw error;
         conversation = await Conversation.findOne(filter);
+        if (!conversation) return res.status(409).json({ error: "The conversation changed. Please try again." });
       }
     }
 

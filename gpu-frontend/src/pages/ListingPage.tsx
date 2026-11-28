@@ -8,6 +8,8 @@ import { ratingText, type PublicProfile } from "../utils/profile";
 
 interface Details extends ListingData {
   seller: PublicProfile | null;
+  activeConversationId: string | null;
+  hasClosedConversation: boolean;
 }
 
 export default function ListingPage() {
@@ -55,6 +57,10 @@ export default function ListingPage() {
 
   async function messageSeller() {
     if (!listingId || !listing || contactBusy) return;
+    if (listing.activeConversationId) {
+      navigate(`/listings/messages/${listing.activeConversationId}`);
+      return;
+    }
     setContactBusy(true);
     setMessage("");
     try {
@@ -86,6 +92,12 @@ export default function ListingPage() {
         <div className="alert-custom-error mb-4" role="alert">
           <i className="bi bi-exclamation-triangle-fill me-2"></i>
           {message}
+        </div>
+      )}
+
+      {listing?.hasClosedConversation && (
+        <div className="alert alert-warning mb-4" role="status">
+          You have previously reached out to this seller and the conversation has ended.
         </div>
       )}
 
@@ -299,11 +311,13 @@ export default function ListingPage() {
                   </button>
                 </div>
               ) : (
-                listing.seller && (
+                (listing.seller || listing.activeConversationId) && (
                   <>
-                    {listing.status === "active" && (
+                    {(listing.activeConversationId || listing.status === "active") && (
                       <button className="btn btn-primary w-100 fw-bold mb-3" type="button" onClick={messageSeller} disabled={contactBusy}>
-                        <i className="bi bi-chat-dots me-2"></i>{contactBusy ? "Opening Conversation…" : "Message Seller"}
+                        <i className="bi bi-chat-dots me-2"></i>{contactBusy ? "Opening Conversation…" : listing.activeConversationId
+                          ? "Continue conversation"
+                          : listing.hasClosedConversation ? "Start a new conversation" : "Message Seller"}
                       </button>
                     )}
                     <RateSeller

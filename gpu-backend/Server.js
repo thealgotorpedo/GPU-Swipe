@@ -410,7 +410,7 @@ async function startServer() {
 
     await Promise.all([
       require("./models/Rating").createIndexes(),
-      require("./models/Conversation").createIndexes(),
+      require("./models/Conversation").prepareIndexes(),
       require("./models/Message").createIndexes(),
       require("./models/MeetupSuggestion").createIndexes()
     ]);
