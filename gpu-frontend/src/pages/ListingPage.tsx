@@ -123,7 +123,7 @@ export default function ListingPage() {
                 {/* Floating Status & Condition Badges */}
                 <div className="position-absolute top-0 start-0 m-3 d-flex gap-2">
                   <span className={`badge font-monospace text-uppercase ${isSold ? "bg-danger" : "bg-success"}`}>
-                    {listing.status || "active"}
+                    {isSold ? "SOLD" : listing.status || "active"}
                   </span>
                   <span className="badge-pill-neon">
                     {listing.condition || "Used"}
@@ -160,7 +160,7 @@ export default function ListingPage() {
             <div className="card-dark-static p-4 space-y-4">
               {/* Header Title & Price */}
               <div className="border-bottom border-slate-800 pb-3 mb-3">
-                <div className="d-flex align-items-start justify-content-between gap-2">
+                <div className="listing-detail-heading">
                   <div>
                     <h2 className="h4 fw-bold text-slate-100 mb-1">{listing.title}</h2>
                     <span className="text-muted-custom small font-monospace">
@@ -168,7 +168,7 @@ export default function ListingPage() {
                     </span>
                   </div>
                   <div className="text-end">
-                    <span className="h3 fw-black text-emerald font-monospace d-block mb-0">
+                    <span className="h3 listing-detail-price fw-black text-emerald font-monospace d-block mb-0">
                       ${((listing.priceCents || 0) / 100).toFixed(2)}
                     </span>
                     <span className="small text-muted-custom">{listing.currency || "USD"}</span>

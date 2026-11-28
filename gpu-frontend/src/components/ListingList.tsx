@@ -79,15 +79,12 @@ function ListingList({ listings }: ListingListProps) {
                 )}
 
                 {/* Top Floating Chipset Badge */}
-                <div className="position-absolute top-0 start-0 m-2">
+                <div className="listing-card-labels">
                   <span className="badge-pill-neon">
                     <i className="bi bi-cpu-fill me-1"></i>
                     {[chipset, vram].filter(Boolean).join(" • ")}
                   </span>
-                </div>
 
-                {/* Top Floating Price Badge */}
-                <div className="position-absolute top-0 end-0 m-2">
                   <span className="badge-price-glow">
                     {formatPrice(listing.priceCents, listing.currency)}
                   </span>
@@ -99,7 +96,7 @@ function ListingList({ listings }: ListingListProps) {
                     className="position-absolute bottom-0 start-0 end-0 py-1 text-center font-monospace fw-bold small text-uppercase"
                     style={{ backgroundColor: "rgba(244, 63, 94, 0.9)", color: "#fff" }}
                   >
-                    Sold Out
+                    SOLD
                   </div>
                 )}
               </div>

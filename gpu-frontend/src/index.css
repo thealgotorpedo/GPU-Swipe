@@ -277,3 +277,42 @@ a:hover {
   padding: 0.75rem 1rem;
   font-size: 0.875rem;
 }
+
+.listing-card-labels {
+  position: absolute;
+  inset: 0.5rem 0.5rem auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.25rem;
+  container-type: inline-size;
+}
+
+.listing-card-labels .badge-price-glow {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-size: clamp(0.7rem, 5cqi, 0.9rem);
+}
+
+.listing-detail-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  container-type: inline-size;
+}
+
+.listing-detail-heading > :first-child {
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+}
+
+.listing-detail-heading > :last-child {
+  margin-inline-start: auto;
+}
+
+.listing-detail-price {
+  white-space: nowrap;
+  font-size: clamp(1rem, 8cqi, 1.75rem);
+}
