@@ -1,4 +1,4 @@
-# GPU Marketplace
+# GPU Swipe
 
 Express/Mongoose API (`gpu-backend`) and React/Vite client (`gpu-frontend`).
 
