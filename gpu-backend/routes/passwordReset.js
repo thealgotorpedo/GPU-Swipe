@@ -37,7 +37,7 @@ module.exports = (app) => {
           method: "POST", signal: AbortSignal.timeout(10000),
           headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
           body: JSON.stringify({ from: process.env.RESET_EMAIL_FROM, to: [user.email],
-            subject: "Reset your GPU Marketplace password",
+            subject: "Reset your GPU Swipe password",
             text: `Set a new password using this link (expires in 30 minutes):\n${url}\nIf you did not request this, ignore this email.` })
         });
         if (!response.ok) throw new Error("Email delivery rejected");

@@ -136,7 +136,7 @@ function Login() {
             </div>
           </div>
           <h2 className="h4 fw-bold text-slate-100 mb-1">
-            {isRegisterMode ? "Join the GPU Marketplace" : "Welcome Back"}
+            {isRegisterMode ? "Join the GPU Swipe" : "Welcome Back"}
           </h2>
           <span
             id="inner-title"
