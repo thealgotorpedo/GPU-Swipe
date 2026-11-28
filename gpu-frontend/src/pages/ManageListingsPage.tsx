@@ -18,7 +18,7 @@ export default function ManageListingsPage() {
     let current = true;
     const params = new URLSearchParams({ mine: "true", status, search, page: String(page) });
     void apiFetch<ListingData[]>(`api/listings?${params}`)
-      .then(async (result) => {
+      .then((result) => {
         if (!current) return;
         if (!result.ok) throw new Error(result.error);
         setListings(result.data);
@@ -66,7 +66,10 @@ export default function ManageListingsPage() {
       <label className="form-label" htmlFor="inventory-search">Search your listings</label>
       <input id="inventory-search" type="search" className="form-control mb-3"
         maxLength={100} value={search} disabled={deleting}
-        onChange={(event) => { if (event.target.value !== search) { setSearch(event.target.value); loadPage(1); } }}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          loadPage(1);
+        }}
       />
       <div className="nav nav-pills-dark gap-2 mb-3" role="group" aria-label="Listing status">
         <button className={`nav-link ${status === "active" ? "active" : ""}`} type="button"

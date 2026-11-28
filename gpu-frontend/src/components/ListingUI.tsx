@@ -12,7 +12,6 @@ function ListingUI() {
 
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [readingPhotos, setReadingPhotos] = useState(false);
-  const [photoInputKey, setPhotoInputKey] = useState(0);
   const [title, setTitle] = useState("");
   const [price, setPrice] = useState("");
   const [condition, setCondition] = useState("used");
@@ -206,7 +205,6 @@ function ListingUI() {
               )}
             </label>
             <input
-              key={photoInputKey}
               id="photos"
               className="form-control mb-2"
               type="file"

@@ -188,6 +188,7 @@ module.exports = (app, requireAuth) => {
       senderId: idString(message.senderId),
       recipientId: idString(message.recipientId),
       body: message.body,
+      readAt: message.readAt,
       createdAt: message.createdAt
     })));
   });
@@ -268,6 +269,7 @@ module.exports = (app, requireAuth) => {
       );
     }
     const updated = await findConversation(req.params.conversationId, req.user._id);
+    if (!updated) return res.status(404).json({ error: "Conversation not found." });
     res.json({ isClosed: updated.isClosed, closedAt: updated.closedAt, closedBy: idString(updated.closedBy) ?? null });
   });
 

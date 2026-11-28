@@ -20,6 +20,7 @@ type MessageData = {
   id: string;
   senderId: string;
   recipientId: string;
+  readAt?: string | null;
   body: string;
   createdAt: string;
 };
@@ -37,6 +38,10 @@ type MeetupSuggestion = {
 
 export default function MessagesPage() {
   const { conversationId } = useParams();
+  return <MessagesView key={conversationId ?? "inbox"} conversationId={conversationId} />;
+}
+
+function MessagesView({ conversationId }: { conversationId?: string }) {
   const navigate = useNavigate();
   const currentUserId = getSession()?.id;
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -57,6 +62,7 @@ export default function MessagesPage() {
   const [deleteError, setDeleteError] = useState("");
   const [inboxLoading, setInboxLoading] = useState(true);
   const [pollVersion, setPollVersion] = useState(0);
+  const [inboxVersion, setInboxVersion] = useState(0);
 
   useEffect(() => {
     const refresh = () => {
@@ -87,7 +93,7 @@ export default function MessagesPage() {
         if (active) setInboxLoading(false);
       });
     return () => { active = false; };
-  }, [conversationId, refreshVersion, pollVersion]);
+  }, [inboxVersion, refreshVersion, pollVersion]);
 
   useEffect(() => {
     if (!conversationId) return;
@@ -112,14 +118,15 @@ export default function MessagesPage() {
         setMessages(messageResult.data);
         setSuggestions(meetupResult.data);
         const latest = messageResult.data.at(-1);
-        if (latest && document.visibilityState === "visible") {
+        const hasUnread = messageResult.data.some((message) =>
+          message.recipientId === currentUserId && message.readAt === null);
+        if (latest && hasUnread && document.visibilityState === "visible") {
           void apiFetch(`api/conversations/${conversationId}/read`, {
             method: "PATCH",
             body: { messageId: latest.id },
           }).then((result) => {
             if (active && result.ok) {
-              setConversations((items) => items.map((item) =>
-                item.id === conversationId ? { ...item, unreadCount: 0 } : item));
+              setInboxVersion((version) => version + 1);
             }
           }).catch(() => {});
         }
@@ -128,7 +135,7 @@ export default function MessagesPage() {
         if (active) setError("Could not connect. Please try again.");
       });
     return () => { active = false; };
-  }, [conversationId, refreshVersion, pollVersion]);
+  }, [conversationId, currentUserId, refreshVersion, pollVersion]);
 
   async function sendMessage(event: FormEvent) {
     event.preventDefault();
@@ -258,32 +265,32 @@ export default function MessagesPage() {
           <div className="d-grid gap-2">
             {conversations.map((item) => (
               <div key={item.id} className="d-grid gap-2">
-              <Link to={`/listings/messages/${item.id}`} aria-current={item.id === conversationId ? "page" : undefined} className="message-inbox-link card-dark-static p-3 text-decoration-none">
-                <div className="d-flex justify-content-between align-items-start gap-3">
-                  <div className="min-w-0">
-                    <strong className="text-slate-100 d-block">{item.listing?.title || "Marketplace listing"}</strong>
-                    <span className="small text-muted-custom">Conversation with {item.otherParticipant?.displayName || "Marketplace user"}</span>
-                    <p className="small text-slate-300 mb-0 mt-1 text-truncate">{item.lastMessage?.body || "No messages yet"}</p>
-                    {item.meetupStatus && (
-                      <span className={`badge mt-2 ${item.meetupStatus === "agreed" ? "text-bg-success" : "alert-warning"}`}>
-                        {item.meetupStatus === "agreed" ? "Location agreed" : "Location proposed"}
+                <Link to={`/listings/messages/${item.id}`} aria-current={item.id === conversationId ? "page" : undefined} className="message-inbox-link card-dark-static p-3 text-decoration-none">
+                  <div className="d-flex justify-content-between align-items-start gap-3">
+                    <div className="message-inbox-copy">
+                      <strong className="text-slate-100 d-block">{item.listing?.title || "Marketplace listing"}</strong>
+                      <span className="small text-muted-custom">Conversation with {item.otherParticipant?.displayName || "Marketplace user"}</span>
+                      <p className="small text-slate-300 mb-0 mt-1 text-truncate">{item.lastMessage?.body || "No messages yet"}</p>
+                      {item.meetupStatus && (
+                        <span className={`badge mt-2 mb-0 ${item.meetupStatus === "agreed" ? "text-bg-success" : "alert alert-warning"}`}>
+                          {item.meetupStatus === "agreed" ? "Location agreed" : "Location proposed"}
+                        </span>
+                      )}
+                    </div>
+                    {!!item.unreadCount && (
+                      <span className="badge rounded-pill bg-primary" aria-label={`${item.unreadCount} unread messages`}>
+                        {item.unreadCount}
                       </span>
                     )}
+                    <span className={`badge ${item.isClosed ? "bg-secondary" : "bg-success"}`}>{item.isArchived ? "Archived" : item.isClosed ? "Closed" : "Open"}</span>
                   </div>
-                  {!!item.unreadCount && (
-                    <span className="badge rounded-pill bg-primary" aria-label={`${item.unreadCount} unread messages`}>
-                      {item.unreadCount}
-                    </span>
-                  )}
-                  <span className={`badge ${item.isClosed ? "bg-secondary" : "bg-success"}`}>{item.isArchived ? "Archived" : item.isClosed ? "Closed" : "Open"}</span>
-                </div>
-              </Link>
-              {item.isClosed && (
-                <button className="btn btn-outline-danger btn-sm justify-self-start" type="button"
-                  disabled={deleting} onClick={() => void deleteConversation(item.id)}>
-                  Delete conversation
-                </button>
-              )}
+                </Link>
+                {item.isClosed && (
+                  <button className="btn btn-outline-danger btn-sm message-delete" type="button"
+                    disabled={deleting} onClick={() => void deleteConversation(item.id)}>
+                    Delete conversation
+                  </button>
+                )}
               </div>
             ))}
           </div>

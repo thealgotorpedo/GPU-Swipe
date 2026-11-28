@@ -317,7 +317,7 @@ a:hover {
   font-size: clamp(1rem, 8cqi, 1.75rem);
 }
 
-.message-layout > *, .message-inbox-link, .message-inbox-link .min-w-0 {
+.message-layout > *, .message-inbox-link, .message-inbox-copy {
   min-width: 0;
 }
 
@@ -346,4 +346,12 @@ a:hover {
   .message-back {
     display: none;
   }
+}
+
+.message-delete {
+  justify-self: start;
+}
+
+.message-thread {
+  overflow-wrap: anywhere;
 }
