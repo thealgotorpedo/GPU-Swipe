@@ -65,3 +65,6 @@ The local commits separate API browse/search, public profiles, listing detail/st
 - `cd gpu-backend && npm test`: HTTP regression tests using the real Express routes with stubbed database/email boundaries. Covers authentication, search escaping, profile field allowlists, owner checks, rating restrictions, upload validation and reset-token consumption/session revocation. Requires permission to bind a temporary localhost port.
 - `cd gpu-frontend && npm run build`: TypeScript checks and production bundle.
 - Integration checks before deployment: run against a disposable MongoDB database, verify simultaneous duplicate rating requests yield one success and one 409, check actual email delivery and expired/reset-link replay, and walk through the UI with buyer and seller accounts. The automated suite does not exercise a live MongoDB or email provider, or a browser.
+
+## Favicon Source
+- svgrepo.com: https://www.svgrepo.com/svg/255703/video-card
