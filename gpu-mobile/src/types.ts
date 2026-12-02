@@ -1,0 +1,7 @@
+export type SellerRating = { average: number | null; count: number };
+export type Profile = { id: string; login: string; displayName: string; bio: string; contactEmail: string; contactPhone: string; sellerRating?: SellerRating };
+export type Listing = { _id: string; sellerId: string; title: string; priceCents: number; currency: string; condition: string; status: 'active' | 'sold'; imageUrls: string[]; graphicsCard: { modelName: string; gpuManufacturer: string; boardPartner: string; vramGB: number } | null; seller?: Profile | null; activeConversationId?: string | null; hasClosedConversation?: boolean };
+export type Conversation = { id: string; isClosed: boolean; isArchived?: boolean; locationSet: boolean; unreadCount?: number; meetupStatus?: 'proposed' | 'agreed' | null; agreedMeetupSuggestionId: string | null; listing: { id: string; title: string; priceCents: number; currency: string } | null; otherParticipant: { id: string; displayName: string } | null; lastMessage: { body: string; senderId: string; createdAt: string } | null };
+export type Message = { id: string; senderId: string; recipientId: string; readAt?: string | null; body: string; createdAt: string };
+export type Meetup = { id: string; suggestedBy: string; acceptedBy: string | null; placeName: string; address: string; notes: string; status: 'proposed' | 'accepted' | 'declined' | 'withdrawn' | 'superseded'; createdAt: string };
+export type Report = (error: unknown) => void;

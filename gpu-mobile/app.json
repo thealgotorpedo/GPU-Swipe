@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "GPU Swipe",
+    "slug": "gpu-swipe",
+    "version": "1.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.gpuswipe.mobile"
+    },
+    "android": {
+      "package": "com.gpuswipe.mobile"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose GPU photos to attach to your marketplace listing.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "scheme": "gpuswipe",
+    "backgroundColor": "#020617",
+    "platforms": [
+      "ios",
+      "android"
+    ]
+  }
+}
